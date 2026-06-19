@@ -1,0 +1,64 @@
+# === 依赖目录 ===
+node_modules/
+vendor/
+venv/
+__pycache__/
+*.pyc
+
+# === 构建产物 ===
+dist/
+build/
+target/
+*.class
+*.jar
+*.war
+
+# === 日志文件 ===
+*.log
+logs/
+
+# === 系统文件 ===
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# === IDE 配置 ===
+.idea/
+*.iml
+.vscode/
+.metals/
+
+# === 上传/临时文件 ===
+uploads/
+*.tmp
+*.temp
+
+# === 大文件 ===
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# === 参考PDF（保留文档目录结构）===
+*.pdf
+
+# === 数据集目录（太大不提交）===
+10-data/
+00-maintenance-ai-system/data/
+00-maintenance-ai-system/PDF/
+
+# === 部署包 ===
+deploy-package/
+deploy-package.zip
+deploy-package-fixed.zip
+
+# === 环境变量 ===
+.env
+.env.local
+.env.*.local
+
+# === Node 前端构建 ===
+00-maintenance-ai-system/frontend/dist/
