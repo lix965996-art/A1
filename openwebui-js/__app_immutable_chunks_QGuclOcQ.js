@@ -1,2 +1,0 @@
-const e="Open WebUI",t="",_=`${t}/api/v1`,a=`${t}/ollama`,s=`${t}/openai`,A=`${t}/api/v1/audio`,o=`${t}/api/v1/images`,I=`${t}/api/v1/retrieval`,n="0.9.6",E="02dc3e689ceac915a870b373318b99c029ddf603",c={file_context:!0,vision:!0,file_upload:!0,web_search:!0,image_generation:!0,code_interpreter:!0,terminal:!0,citations:!0,status_updates:!0,usage:void 0,builtin_tools:!0},i=1e3;export{A,c as D,o as I,s as O,i as P,I as R,n as W,t as a,_ as b,a as c,e as d,E as e};
-//# sourceMappingURL=QGuclOcQ.js.map

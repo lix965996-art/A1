@@ -1,353 +1,254 @@
-# 设备智能维护知识库系统
+# 基于多模态大模型技术的设备检修知识检索与作业系统
 
-基于 RAG（检索增强生成）技术的设备智能维护知识库系统，集成多模态文档解析、向量检索、大语言模型问答等功能。
+> 2026 中国软件杯 A1 赛题参赛作品 —— 面向工业 / 能源 / 制造领域设备检修场景的多模态 AI 知识检索与作业辅助平台。
 
-## 项目简介
+本系统在标准 RAG 之上引入 **GraphRAG 图增强检索**、**Agent 推理链** 与 **人在回路反馈闭环**，构建了从「知识入库 → 智能检索 → 作业指引 → 知识沉淀」的完整闭环，并面向 **LoongArch 龙芯 + 银河麒麟** 国产化环境做了零向量库依赖的轻量化设计。
 
-本系统旨在为工业设备维护提供智能化的知识管理与问答服务。通过上传设备手册、维护文档、故障报告等资料，系统能够自动解析文档内容，构建向量知识库，并基于 RAG 技术为用户提供精准的故障诊断和维护建议。
+---
 
-### 核心功能
+## ✨ 核心亮点（创新点）
 
-- **多模态文档解析**：支持 PDF、Word、图片等格式，提取文本、表格、公式等内容
-- **智能知识库构建**：自动分块、向量化、索引文档内容
-- **RAG 智能问答**：基于检索增强生成技术，提供精准回答
-- **故障诊断分析**：结合历史案例，提供故障原因分析和解决方案
-- **维护知识管理**：分类管理维护手册、故障案例、维修记录
-- **可视化报表**：设备状态监控、故障统计分析
+| 创新点 | 说明 | 入口 |
+|--------|------|------|
+| 🔗 **GraphRAG 图增强检索** | 不止"找相似文本"，而是在知识图谱上做「实体识别 → 多跳游走 → 路径回填」，沿"故障→原因→方案"因果链路检索，并与传统向量 RAG **并排对比实验**，可视化展示推理路径 | `/graph-rag` |
+| ⚡ **Agent 自主诊断 + 推理链可视化** | AI 自主决定调用 6 类工具（知识检索/设备查询/工单查询/案例匹配/SOP推荐/建工单），界面以流程图展示每步的推理意图、参数、耗时与命中数，让 AI 从黑盒变透明 | `/ai` |
+| 🔁 **人在回路反馈修正闭环** | 用户对 AI 输出打分/纠错 → 标注修正中心 → 优质修正一键采纳为知识库案例，实现"模型输出可纠正、知识越用越准" | `/feedback` |
+| 🛠 **检修等级个性化作业指引** | 同一份 SOP 按 5 级检修等级（日常巡检/定期保养/小修/大修/紧急抢修）生成不同强度的执行计划，含开工合规校验清单、关键步骤强制确认与双人复核 | `/sop-exec` |
+| 🕸 **知识图谱自动构建** | 用 LLM 从知识切片与维修案例中抽取「设备-部件-故障-原因-方案-工具」三元组，构建可检索、可游走的检修知识网络 | `/graph` |
+| 📷 **多模态图文联合检索** | 文本 + 故障图片 + 设备型号跨模态输入，视觉大模型分析图片后融合知识库与历史案例输出检修建议 | `/ai` `/search` |
 
-## 技术架构
+---
+
+## 一、项目简介
+
+围绕工业设备检修的实际需求，系统支持对设备手册、安全规程、检修导则等文档进行自动解析与知识提取，结合大语言模型实现 RAG / GraphRAG 问答检索与故障图片智能分析，并通过「工单 → 案例 → 审核 → 入库」与「AI 输出 → 反馈 → 修正 → 采纳」双闭环，实现检修知识的持续积累、复用与纠偏。
+
+核心能力：
+- **文档智能解析**：PDF / Word，可选 MinerU 深度解析或 PDFBox / POI 本地解析
+- **RAG 知识检索**：BM25 关键词 + 向量语义混合检索，流式输出，来源可追溯
+- **GraphRAG 图增强检索**：图谱游走 + 路径回填，与 Vanilla RAG 对比实验
+- **Agent 智能诊断**：自主多轮工具调用，推理链可视化
+- **多模态故障检索**：视觉大模型分析故障图片，匹配相似历史案例
+- **标准作业指引**：按设备类型 / 检修等级推送个性化流程 + 合规校验提醒
+- **知识沉淀闭环**：工单-案例闭环 + AI 输出人工标注修正闭环
+- **多服务商 AI 适配**：兼容 DashScope / DeepSeek / 智谱 GLM / MiniMax / Ollama 等任意 OpenAI 格式服务，前端可视化切换云端 / 本地
+
+---
+
+## 二、技术栈
+
+| 层级 | 技术选型 |
+|------|----------|
+| 前端框架 | Vue 3 + Composition API |
+| UI 组件库 | Element Plus |
+| 可视化 | ECharts（知识图谱力导向图） |
+| 构建工具 | Vite |
+| HTTP 客户端 | Axios（含 SSE 流式处理） |
+| 后端框架 | Spring Boot 3.4.3 |
+| ORM | MyBatis Plus 3.5.10.1 |
+| 认证 | JWT（jjwt） |
+| AI 调用 | OkHttp（OpenAI 兼容接口 + SSE 流式） |
+| 检索算法 | 自研 BM25 + 余弦相似度混合检索（无第三方向量库） |
+| JSON | FastJSON2 |
+| 文档解析 | PDFBox / Apache POI（本地），MinerU（可选远程） |
+| 数据库 | MySQL 8.0 |
+| JDK | 17（Temurin） |
+| 目标部署 | LoongArch 龙芯 3C5000 + 银河麒麟高级服务器版 |
+
+---
+
+## 三、系统架构
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      前端 (Vue 3)                           │
-│  Element Plus + ECharts + Pinia + Vue Router               │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                   后端 API (Spring Boot)                    │
-│  RESTful API + WebSocket + 文件上传处理                      │
-└─────────────────────────────────────────────────────────────┘
-                              │
-          ┌───────────────────┼───────────────────┐
-          ▼                   ▼                   ▼
-┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐
-│   AI 服务       │ │   数据库        │ │   文件存储      │
-│   (Python)      │ │  (PostgreSQL)   │ │   (本地/MinIO)  │
-│   RAG + LLM     │ │                 │ │                 │
-└─────────────────┘ └─────────────────┘ └─────────────────┘
-          │
-          ▼
-┌─────────────────────────────────────────────────────────────┐
-│                   文档解析服务                               │
-│              MinerU + RAGFlow                              │
-└─────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────┐
+│                        前端 (Vue 3)                          │
+│  工作台 · AI 工作台 · 知识中心 · 作业中心                       │
+│  GraphRAG 对比实验 · 知识图谱 · 检修执行向导 · 标注修正中心      │
+└───────────────────────────┬────────────────────────────────┘
+                            │ Axios + SSE 流式 (/api → :8080)
+┌───────────────────────────▼────────────────────────────────┐
+│                     后端 (Spring Boot 3)                     │
+│                                                              │
+│  Controller 层 ── REST + SSE（统一 /api 前缀）                │
+│  Service 层    ── RAG / GraphRAG / Agent / 反馈 / 执行计划     │
+│  GraphRagService ── 实体识别 → BFS 图谱游走 → 路径评分 → 回填   │
+│  AgentService    ── 多轮工具调用 + 推理链追踪                  │
+│  AiClient        ── OkHttp 封装 OpenAI 兼容接口（云端/本地）   │
+│  VectorUtils     ── BM25 + 余弦相似度混合检索（纯 JVM 内存）   │
+└──────────┬───────────────────────────┬─────────────────────┘
+           │                           │
+     ┌─────▼─────┐              ┌──────▼──────┐
+     │  MySQL 8  │              │  大模型服务   │
+     │ 知识库 +   │              │ DashScope/  │
+     │ 向量(JSON) │              │ DeepSeek/   │
+     │ + 知识图谱 │              │ Ollama(本地) │
+     └───────────┘              └─────────────┘
 ```
 
-### 技术栈
+**架构要点**：向量以 JSON 存于 MySQL，相似度计算在 JVM 内存完成，**无需部署任何向量数据库（Milvus/FAISS）**；AI 能力通过标准 OpenAI 接口调用，可切换云端或本地（Ollama）。两点共同保证了在国产化平台上的**零额外依赖、易部署、数据可不出内网**。
 
-| 层级 | 技术 | 说明 |
-|------|------|------|
-| 前端 | Vue 3 + Vite | 现代化前端框架 |
-| UI 框架 | Element Plus | 企业级 UI 组件库 |
-| 图表 | ECharts | 数据可视化 |
-| 后端 | Spring Boot 2.7 | Java 后端框架 |
-| ORM | MyBatis-Plus | 数据库操作 |
-| 数据库 | PostgreSQL | 关系型数据库 |
-| AI 服务 | Python | RAG 服务实现 |
-| 文档解析 | MinerU | 多模态文档解析 |
-| 向量检索 | RAGFlow | RAG 引擎 |
-| 部署 | Docker Compose | 容器化部署 |
+---
 
-## 项目结构
+## 四、项目结构
 
 ```
 A1/
 ├── 00-maintenance-ai-system/          # 主项目目录
 │   ├── ai-service/                    # AI 服务 (Python)
-│   │   ├── app/                       # 应用代码
 │   │   ├── requirements.txt           # Python 依赖
-│   │   └── Dockerfile                 # AI 服务 Docker 配置
+│   │   └── main.py                    # FastAPI 入口
 │   │
 │   ├── backend/                       # 后端服务 (Java)
 │   │   ├── src/main/java/             # Java 源码
 │   │   ├── src/main/resources/        # 配置文件
 │   │   └── pom.xml                    # Maven 配置
 │   │
-│   ├── frontend/                      # 前端应用 (Vue)
+│   ├── frontend/                      # 前端应用 (Vue 3)
 │   │   ├── src/                       # Vue 源码
 │   │   ├── public/                    # 静态资源
 │   │   └── package.json               # npm 依赖
 │   │
 │   ├── database/                      # 数据库脚本
-│   │   ├── schema.sql                 # 建表语句
-│   │   └── init-data.sql              # 初始数据
+│   │   ├── init.sql                   # 建表 + 初始数据
+│   │   ├── knowledge_graph.sql        # 知识图谱表
+│   │   └── ai_feedback.sql            # AI 反馈表
 │   │
 │   ├── docs/                          # 项目文档
-│   │   ├── 部署文档.md
-│   │   ├── API文档.md
-│   │   └── 数据库设计.md
-│   │
 │   ├── scripts/                       # 部署脚本
-│   │   ├── deploy.sh
-│   │   └── start-services.sh
-│   │
-│   ├── deploy-package/                # 部署包
-│   ├── PDF/                           # 参考文档
 │   ├── start.bat                      # Windows 启动脚本
-│   └── README.md
+│   └── README.md                      # 主项目文档
 │
-├── 01-MinerU/                         # MinerU 文档解析工具
-├── 02-RAGFlow/                        # RAGFlow 向量检索引擎
-├── 03-Qwen3-VL/                       # Qwen3-VL 视觉语言模型
-├── 04-equipment-management/           # 设备管理系统
-├── 05-opendataloader-pdf/             # PDF 数据加载器
-├── 06-Awesome-Multimodal-RAG/         # 多模态 RAG 资源
-├── 07-MaxKB/                          # MaxKB 知识库
-├── 08-Open-WebUI/                     # Open WebUI 界面
-├── 09-DL-based/                       # 深度学习相关
-├── 10-data/                           # 数据集
+├── 01-MinerU/                         # MinerU 文档解析工具（可选依赖）
 │
 └── README.md                          # 本文件
 ```
 
-## 快速开始
+---
+
+## 五、快速开始
 
 ### 环境要求
 
-- **操作系统**：Windows 10/11 或 Linux
-- **Java**：JDK 1.8+
-- **Node.js**：v16+ (推荐 v18)
-- **Python**：3.8+
-- **数据库**：PostgreSQL 12+
-- **Docker**：20.10+ (可选，用于容器化部署)
+- **JDK**：17+（推荐 Temurin）
+- **Node.js**：18+
+- **MySQL**：8.0+
+- **Maven**：3.6+
+- **Python**：3.8+（可选，用于 MinerU 深度解析）
 
 ### 1. 克隆项目
 
 ```bash
 git clone https://gitee.com/wu-zhenyu666/software-cup---question-a.git
-cd software-cup---question-a
+cd software-cup---question-a/00-maintenance-ai-system
 ```
 
-或使用 SSH：
-
-```bash
-git clone git@gitee.com:wu-zhenyu666/software-cup---question-a.git
-cd software-cup---question-a
-```
-
-### 2. 数据库配置
-
-#### 创建数据库
+### 2. 初始化数据库
 
 ```sql
--- 连接 PostgreSQL 后执行
-CREATE DATABASE maintenance_kb;
-CREATE USER maintenance_user WITH PASSWORD 'your_password';
-GRANT ALL PRIVILEGES ON DATABASE maintenance_kb TO maintenance_user;
+CREATE DATABASE IF NOT EXISTS maintenance_kb DEFAULT CHARSET utf8mb4;
+USE maintenance_kb;
+SOURCE database/init.sql;
+SOURCE database/knowledge_graph.sql;
+SOURCE database/ai_feedback.sql;
 ```
 
-#### 导入数据
+### 3. 配置数据库连接
+
+编辑 `backend/src/main/resources/application.yml`，修改数据库用户名和密码。
+
+### 4. 启动后端
 
 ```bash
-cd 00-maintenance-ai-system/database
-psql -U maintenance_user -d maintenance_kb -f schema.sql
-psql -U maintenance_user -d maintenance_kb -f init-data.sql
+cd backend
+mvn spring-boot:run -Dspring-boot.run.jvmArguments="-Dfile.encoding=UTF-8"
 ```
 
-### 3. 后端配置
+> 中文环境务必加 `-Dfile.encoding=UTF-8`，否则流式输出可能乱码。
+
+### 5. 启动前端
 
 ```bash
-cd 00-maintenance-ai-system/backend
-
-# 修改配置文件
-vim src/main/resources/application.yml
-```
-
-关键配置项：
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/maintenance_kb
-    username: maintenance_user
-    password: your_password
-
-# 文件上传路径
-app:
-  upload-path: /path/to/uploads
-```
-
-### 4. 前端配置
-
-```bash
-cd 00-maintenance-ai-system/frontend
-
-# 安装依赖
+cd frontend
 npm install
-
-# 开发模式
 npm run dev
-
-# 构建生产版本
-npm run build
 ```
 
-### 5. AI 服务配置
+访问 http://localhost:5173，账号 `admin` / 密码 `123456`。
+
+### 6. 配置 AI 密钥
+
+登录后进入「系统设置」，填入 API 地址与 Key（推荐），或在 `application.yml` 预配置。
+
+配置完成后，在「知识中心」点击 **重建向量索引** 为种子切片生成向量。
+
+### 7.（可选）MinerU 深度解析服务
 
 ```bash
-cd 00-maintenance-ai-system/ai-service
-
-# 创建虚拟环境
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# 或 venv\Scripts\activate  # Windows
-
-# 安装依赖
+cd ai-service
 pip install -r requirements.txt
-
-# 启动服务
-python app/main.py
+uvicorn main:app --host 0.0.0.0 --port 8001
 ```
 
-### 6. 启动服务
-
-#### Windows 用户
-
-直接双击运行 `start.bat`，或在命令行执行：
-
-```bash
-cd 00-maintenance-ai-system
-start.bat
-```
-
-#### Linux 用户
-
-```bash
-cd 00-maintenance-ai-system
-chmod +x start-services.sh
-./start-services.sh
-```
-
-#### Docker 部署
-
-```bash
-cd 00-maintenance-ai-system
-docker-compose up -d
-```
-
-## 功能模块说明
-
-### 1. 文档管理
-
-- **上传文档**：支持 PDF、Word、TXT、图片等格式
-- **文档解析**：自动提取文本、表格、图片内容
-- **文档预览**：在线查看原始文档和解析结果
-- **分类管理**：按设备类型、文档类型分类
-
-### 2. 知识库
-
-- **自动分块**：智能切分文档内容
-- **向量化索引**：使用 Embedding 模型生成向量
-- **语义检索**：基于语义相似度检索相关知识
-- **知识更新**：支持增量更新和全量重建
-
-### 3. 智能问答
-
-- **RAG 问答**：检索增强生成，提供精准回答
-- **多轮对话**：支持上下文关联的连续对话
-- **引用溯源**：显示答案来源的文档片段
-- **问答评分**：用户反馈，持续优化
-
-### 4. 故障诊断
-
-- **故障录入**：记录设备故障现象和处理过程
-- **智能推荐**：基于相似故障推荐解决方案
-- **知识图谱**：构建故障-原因-解决方案关系图
-
-### 5. 数据统计
-
-- **设备状态**：实时监控设备运行状态
-- **故障统计**：故障类型、频率、处理时长分析
-- **知识库统计**：文档数量、问答次数、命中率
-
-## 常见问题
-
-### Q1: 后端启动失败，提示数据库连接失败
-
-**解决方案**：
-1. 确认 PostgreSQL 服务已启动
-2. 检查 `application.yml` 中的数据库配置
-3. 确认数据库用户和密码正确
-4. 确认数据库已创建并导入了表结构
-
-### Q2: 前端页面空白
-
-**解决方案**：
-1. 检查浏览器控制台是否有错误
-2. 确认后端服务已启动并可访问
-3. 检查 `vite.config.js` 中的代理配置
-
-### Q3: AI 服务响应慢
-
-**解决方案**：
-1. 检查 GPU 是否可用（推荐使用 GPU 加速）
-2. 减小文档分块大小
-3. 调整 RAG 检索参数（top_k、相似度阈值）
-
-### Q4: 文档解析失败
-
-**解决方案**：
-1. 检查文档格式是否支持
-2. 确认 MinerU 服务已启动
-3. 检查日志文件查看具体错误
-
-## 开发指南
-
-### 代码规范
-
-- **Java**：遵循阿里巴巴 Java 开发手册
-- **Vue**：使用 ESLint + Prettier 格式化
-- **Python**：使用 Black 格式化
-
-### 分支管理
-
-- `main`：主分支，稳定版本
-- `develop`：开发分支，最新功能
-- `feature/*`：功能分支
-- `bugfix/*`：修复分支
-
-### 提交规范
-
-```
-feat: 新增功能
-fix: 修复 bug
-docs: 文档更新
-style: 代码格式调整
-refactor: 重构
-test: 测试相关
-chore: 构建/工具相关
-```
-
-## 相关资源
-
-- [MinerU 文档](https://github.com/opendatalab/MinerU)
-- [RAGFlow 文档](https://github.com/infiniflow/ragflow)
-- [Spring Boot 文档](https://spring.io/projects/spring-boot)
-- [Vue 3 文档](https://vuejs.org/)
-- [Element Plus 文档](https://element-plus.org/)
-
-## 许可证
-
-本项目仅供学习交流使用，请勿用于商业用途。
-
-## 联系方式
-
-如有问题或建议，请通过以下方式联系：
-
-- 提交 Issue
-- 邮箱：[请填写]
+不启动时自动回退本地解析（PDFBox / POI），不影响基本功能。
 
 ---
 
-**注意**：使用本项目前，请确保已阅读并理解相关文档，遵守相关法律法规。
+## 六、AI 服务商支持
+
+兼容任意 OpenAI 格式（`/v1/chat/completions`、`/v1/embeddings`、`/v1/models`）服务：
+
+| 服务商 | API 地址 | 推荐模型 |
+|--------|----------|----------|
+| 阿里云 DashScope | `https://dashscope.aliyuncs.com/compatible-mode/v1` | qwen-plus / text-embedding-v3 / qwen-vl-plus |
+| DeepSeek | `https://api.deepseek.com/v1` | deepseek-chat |
+| 智谱 GLM | `https://open.bigmodel.cn/api/paas/v4` | glm-4-plus / glm-4v-plus |
+| Ollama（本地） | `http://localhost:11434/v1` | 任意已拉取模型 |
+
+文本 / 向量 / 视觉模型可分别配置不同服务商。
+
+---
+
+## 七、数据库设计
+
+数据库名：`maintenance_kb`，主要数据表：
+
+| 表名 | 说明 |
+|------|------|
+| user | 用户（用户名、BCrypt 密码、角色） |
+| device | 设备台账（名称、类型、位置、状态、规格） |
+| category / location | 设备分类 / 位置 |
+| knowledge_doc | 知识文档（文件名、类型、解析状态） |
+| knowledge_chunk | 知识切片（内容、embedding 向量 JSON） |
+| knowledge_graph | 知识图谱三元组（源实体-关系-目标实体、置信度、来源） |
+| sop / sop_step | 标准作业指引及步骤 |
+| maintenance_order | 检修工单（状态流转、处理记录） |
+| repair_case / case_image | 维修案例及图片（embedding 向量） |
+| ai_feedback | AI 输出反馈与人工修正（评分、标签、修正答案、采纳状态） |
+
+---
+
+## 八、部署说明（龙芯 3C5000 + 银河麒麟 OS）
+
+LoongArch 架构 + 银河麒麟，无 GPU 纯 CPU 推理。要点：
+1. **JDK**：LoongArch 架构 JDK 17
+2. **Node.js**：LoongArch 架构 Node.js 18+，`npm run build` 生成静态文件由 Nginx 代理
+3. **MySQL**：银河麒麟兼容 MySQL 8.0
+4. **AI 推理**：Ollama 部署本地模型（纯 CPU），或调用远程 API
+5. **后端**：`mvn clean package -DskipTests` 生成 jar，`java -Dfile.encoding=UTF-8 -jar` 运行
+6. **零向量库依赖**：检索在 JVM 内存完成，无需在龙芯上移植 Milvus/FAISS
+
+---
+
+## 九、默认账号
+
+| 角色 | 用户名 | 密码 |
+|------|--------|------|
+| 管理员 | admin | 123456 |
+
+> 生产环境请务必修改默认密码与 `application.yml` 中的 JWT 密钥。
+
+---
+
+## 十、许可证
+
+本项目为 2026 中国软件杯 A1 赛题参赛作品，仅供学习交流使用，请勿用于商业用途。
